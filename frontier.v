@@ -1250,7 +1250,7 @@ Proof.
       (auto_derive; [repeat split | field]).
 Qed.
 
-Lemma at_nonzero m w x : Dom m x -> List.Forall (fun v => v <> 0) (nacelle.at_point (FA m) x).
+Lemma at_nonzero m (w : R) x : Dom m x -> List.Forall (fun v => v <> 0) (nacelle.at_point (FA m) x).
 Proof. intros Hx. destruct (rules_ok m w) as [_ [Hnz _]]. exact (Hnz x Hx). Qed.
 
 Lemma at_rels m w x : rels_hold (nacelle.at_point (FA m) x) (nacelle.at_point (FO w) x) rels.
@@ -1381,7 +1381,7 @@ Proof.
   assert (H2 : m ^ 2 * (q + 1) ^ 2 < 4 * W ^ 2 * (q - 1) ^ 2) by nra.
   assert (H3 : 0 < (q - 1) ^ 2) by nra.
   assert (H4 : (q - 1) ^ 2 * (m ^ 2 * (q + 1) ^ 2 - 4 * W ^ 2 * (q - 1) ^ 2) < 0) by nra.
-  assert (H5 : 0 < / (4 * m ^ 4 * q ^ 2)) by (apply Rinv_0_lt_compat; nra).
+  assert (H5 : 0 < / (4 * m ^ 4 * q ^ 2)) by (apply Rinv_0_lt_compat; apply Rmult_lt_0_compat; [apply Rmult_lt_0_compat; [lra | apply pow_lt; lra] | apply pow_lt; lra]).
   unfold Rdiv. nra.
 Qed.
 
@@ -1407,7 +1407,7 @@ Lemma g22_pos m w x : Dom m x -> 4 * w ^ 2 <= m ^ 2 -> 0 < gR m w x 2 2.
 Proof.
   intros Hx Hmw. rewrite g22_value by exact Hx. destruct Hx as (Hm & Hr).
   pose proof (Godel.exp_gt_1 _ (Rmult_lt_0_compat _ _ Hm Hr)) as He. set (q := exp (m * x 1%nat)) in *.
-  apply Rdiv_lt_0_compat; [| nra].
+  apply Rdiv_lt_0_compat; [| apply Rmult_lt_0_compat; [apply Rmult_lt_0_compat; [lra | apply pow_lt; lra] | apply pow_lt; lra]].
   apply Rmult_lt_0_compat; [nra |].
   assert (0 <= (m ^ 2 - 4 * w ^ 2) * (q - 1) ^ 2) by (apply Rmult_le_pos; nra).
   assert (0 < m ^ 2 * ((q + 1) ^ 2 - (q - 1) ^ 2)) by (apply Rmult_lt_0_compat; nra).
@@ -1464,3 +1464,389 @@ Proof.
 Qed.
 
 End GodelType.
+
+Definition ig_g_lp (i j : nat) : lp := Godel.lp_of (match i, j with | 0%nat, 0%nat => RZ (-1) | 1%nat, 1%nat => RZ 1 | 3%nat, 3%nat => RZ 1 | 0%nat, 2%nat => RNeg (RO 0) | 2%nat, 0%nat => RNeg (RO 0) | 2%nat, 2%nat => RSub (RPow (RA 0) 2) (RPow (RO 0) 2) | _, _ => RZ 0 end).
+
+Definition ig_gi_lp (i j : nat) : lp := Godel.lp_of (match i, j with | 0%nat, 0%nat => RSub (RDiv (RPow (RO 0) 2) (RPow (RA 0) 2)) (RZ 1) | 0%nat, 2%nat => RNeg (RDiv (RO 0) (RPow (RA 0) 2)) | 2%nat, 0%nat => RNeg (RDiv (RO 0) (RPow (RA 0) 2)) | 2%nat, 2%nat => RInv (RPow (RA 0) 2) | 1%nat, 1%nat => RZ 1 | 3%nat, 3%nat => RZ 1 | _, _ => RZ 0 end).
+
+Definition ig_flp (k i : nat) : lp := Godel.lp_of (match k, i with | 0%nat, 0%nat => RZ 1 | 1%nat, 1%nat => RZ 1 | 2%nat, 0%nat => RNeg (RDiv (RO 0) (RA 0)) | 2%nat, 2%nat => RInv (RA 0) | 3%nat, 3%nat => RZ 1 | _, _ => RZ 0 end).
+
+Definition ig_rules (k : nat) : list lp * list lp := match k with | 1%nat => ((Godel.lp_of (RO 3) :: nil), (Godel.lp_of (RO 1) :: Godel.lp_of (RO 2) :: nil :: Godel.lp_of (RO 4) :: nil :: nil)) | _ => ((nil :: nil), (nil :: nil :: nil :: nil :: nil :: nil)) end.
+
+Definition ig_Tx (k l : nat) : rx := let Omx := RDiv (RO 1) (RMul (RZ 2) (RA 0)) in let Om1x := RDiv (RSub (RMul (RO 2) (RA 0)) (RMul (RO 1) (RO 3))) (RMul (RZ 2) (RPow (RA 0) 2)) in let kapx := RDiv (RO 4) (RA 0) in match k, l with | 0%nat, 0%nat => RSub (RMul (RZ 3) (RPow Omx 2)) kapx | 0%nat, 2%nat => Om1x | 2%nat, 0%nat => Om1x | 1%nat, 1%nat => RPow Omx 2 | 2%nat, 2%nat => RPow Omx 2 | 3%nat, 3%nat => RSub kapx (RPow Omx 2) | _, _ => RZ 0 end.
+
+Definition ig_frames : list ((nat -> lp) * (nat -> lp) * lp) := flat_map (fun k => map (fun l => (ig_flp k, ig_flp l, Godel.lp_of (ig_Tx k l))) (seq 0 4)) (seq 0 4).
+
+Lemma ig_curv_ok : curv_check lp_eqb ig_g_lp ig_gi_lp ig_rules ig_frames = true /\ metric_ok (true :: nil) (true :: true :: false :: true :: false :: nil) 1 5 ig_g_lp ig_rules = true. Proof. split; vm_compute; reflexivity. Qed.
+
+Definition ig_g (H D : R -> R) (x : nat -> R) (i j : nat) : R := match i, j with | 0%nat, 0%nat => -1 | 1%nat, 1%nat => 1 | 3%nat, 3%nat => 1 | 0%nat, 2%nat => - H (x 1%nat) | 2%nat, 0%nat => - H (x 1%nat) | 2%nat, 2%nat => D (x 1%nat) ^ 2 - H (x 1%nat) ^ 2 | _, _ => 0 end.
+
+Definition ig_gi (H D : R -> R) (x : nat -> R) (i j : nat) : R := match i, j with | 0%nat, 0%nat => H (x 1%nat) ^ 2 / D (x 1%nat) ^ 2 - 1 | 0%nat, 2%nat => - H (x 1%nat) / D (x 1%nat) ^ 2 | 2%nat, 0%nat => - H (x 1%nat) / D (x 1%nat) ^ 2 | 2%nat, 2%nat => / D (x 1%nat) ^ 2 | 1%nat, 1%nat => 1 | 3%nat, 3%nat => 1 | _, _ => 0 end.
+
+Definition ig_efr (H D : R -> R) (x : nat -> R) (k i : nat) : R := match k, i with | 0%nat, 0%nat => 1 | 1%nat, 1%nat => 1 | 2%nat, 0%nat => - H (x 1%nat) / D (x 1%nat) | 2%nat, 2%nat => / D (x 1%nat) | 3%nat, 3%nat => 1 | _, _ => 0 end.
+
+Definition ig_Gfr (H D : R -> R) (x : nat -> R) (k l : nat) : R := along (ig_g H D x) (ig_gi H D x) (fun i j m => Derive (fun t => ig_g H D (upd x m t) i j) (x m)) (fun i j m n => Derive (fun t => Derive (fun t1 => ig_g H D (upd (upd x n t) m t1) i j) (upd x n t m)) (x n)) (ig_efr H D x k) (ig_efr H D x l).
+
+Definition ig_Tval (w wp K : R) (k l : nat) : R := match k, l with | 0%nat, 0%nat => 3 * w ^ 2 - K | 0%nat, 2%nat => wp | 2%nat, 0%nat => wp | 1%nat, 1%nat => w ^ 2 | 2%nat, 2%nat => w ^ 2 | 3%nat, 3%nat => K - w ^ 2 | _, _ => 0 end.
+
+
+Lemma ig_rules_hold (H H1 H2 D D1 D2 : R -> R) (a b : R) : (forall r, a < r < b -> 0 < D r) -> (forall r, a < r < b -> is_derive H r (H1 r) /\ is_derive H1 r (H2 r) /\ is_derive D r (D1 r) /\ is_derive D1 r (D2 r)) -> rules_hold ((fun y : nat -> R => D (y 1%nat)) :: nil) ((fun y : nat -> R => H (y 1%nat)) :: (fun y : nat -> R => H1 (y 1%nat)) :: (fun y : nat -> R => H2 (y 1%nat)) :: (fun y : nat -> R => D1 (y 1%nat)) :: (fun y : nat -> R => D2 (y 1%nat)) :: nil) (true :: nil) (true :: true :: false :: true :: false :: nil) ig_rules (fun y : nat -> R => a < y 1%nat < b). Proof. intros HD Hder. split; [| split; [| split]]. - intros y m [Hya Hyb]. destruct m as [| [| m]]; unfold upd; cbn [Nat.eqb]. + apply filter_forall; intros t; split; assumption. + apply filter_and; [apply open_gt; exact Hya | apply open_lt; exact Hyb]. + apply filter_forall; intros t; split; assumption. - intros y Hy. cbn [nacelle.at_point map]. pose proof (HD _ Hy). repeat constructor; lra. - intros y m i Hy Hi _. cbn [length] in Hi. destruct i as [| i]; [| lia]. destruct (Hder _ Hy) as (_ & _ & HD1 & _). assert (HAy : List.Forall (fun v => v <> 0) (D (y 1%nat) :: nil)) by (pose proof (HD _ Hy); repeat constructor; lra). destruct m as [| [| m]]; cbn [nth ig_rules fst snd upd Nat.eqb nacelle.at_point map]; [cbn [lev]; eapply is_derive_eq; [| apply is_derive_const]; reflexivity | apply (is_derive_eq _ _ (D1 (y 1%nat))); [erewrite Godel.lev_lp_of; [| exact HAy | reflexivity]; cbn [rx_eval nth]; field | exact HD1] | cbn [lev]; eapply is_derive_eq; [| apply is_derive_const]; reflexivity]. - intros y m j Hy Hj Hm. cbn [length] in Hj. destruct (Hder _ Hy) as (HH1 & HH2 & _ & HD2). assert (HAy : List.Forall (fun v => v <> 0) (D (y 1%nat) :: nil)) by (pose proof (HD _ Hy); repeat constructor; lra). destruct j as [| [| [| [| [| j]]]]]; [| | cbn [nth] in Hm; discriminate | | cbn [nth] in Hm; discriminate | lia]; destruct m as [| [| m]]; cbn [nth ig_rules fst snd upd Nat.eqb nacelle.at_point map]; try solve [cbn [lev]; eapply is_derive_eq; [| apply is_derive_const]; reflexivity]. + apply (is_derive_eq _ _ (H1 (y 1%nat))); [erewrite Godel.lev_lp_of; [| exact HAy | reflexivity]; cbn [rx_eval nth]; field | exact HH1]. + apply (is_derive_eq _ _ (H2 (y 1%nat))); [erewrite Godel.lev_lp_of; [| exact HAy | reflexivity]; cbn [rx_eval nth]; field | exact HH2]. + apply (is_derive_eq _ _ (D2 (y 1%nat))); [erewrite Godel.lev_lp_of; [| exact HAy | reflexivity]; cbn [rx_eval nth]; field | exact HD2]. Qed.
+
+Lemma ig_g_eq (H H1 H2 D D1 D2 : R -> R) (y : nat -> R) (i j : nat) : (i < 4)%nat -> (j < 4)%nat -> ig_g H D y i j = lev (nacelle.at_point ((fun z : nat -> R => D (z 1%nat)) :: nil) y) (nacelle.at_point ((fun z : nat -> R => H (z 1%nat)) :: (fun z : nat -> R => H1 (z 1%nat)) :: (fun z : nat -> R => H2 (z 1%nat)) :: (fun z : nat -> R => D1 (z 1%nat)) :: (fun z : nat -> R => D2 (z 1%nat)) :: nil) y) (ig_g_lp i j). Proof. intros Hi Hj. destruct i as [| [| [| [| i]]]]; [| | | | lia]; destruct j as [| [| [| [| j]]]]; try lia; match goal with |- _ = lev _ _ ?e => set (p := e); vm_compute in (value of p); subst p end; unfold ig_g; cbn [nacelle.at_point map]; lev_lit; field. Qed.
+
+Lemma ig_Gfr_eq (H H1 H2 D D1 D2 : R -> R) (a b : R) (x : nat -> R) (k l : nat) : (forall r, a < r < b -> 0 < D r) -> (forall r, a < r < b -> is_derive H r (H1 r) /\ is_derive H1 r (H2 r) /\ is_derive D r (D1 r) /\ is_derive D1 r (D2 r)) -> a < x 1%nat < b -> (k < 4)%nat -> (l < 4)%nat -> ig_Gfr H D x k l = ig_Tval (H1 (x 1%nat) / (2 * D (x 1%nat))) ((H2 (x 1%nat) * D (x 1%nat) - H1 (x 1%nat) * D1 (x 1%nat)) / (2 * D (x 1%nat) ^ 2)) (D2 (x 1%nat) / D (x 1%nat)) k l. Proof. intros HD Hder Hx Hk Hl. set (FA := (fun y : nat -> R => D (y 1%nat)) :: nil). set (FO := (fun y : nat -> R => H (y 1%nat)) :: (fun y : nat -> R => H1 (y 1%nat)) :: (fun y : nat -> R => H2 (y 1%nat)) :: (fun y : nat -> R => D1 (y 1%nat)) :: (fun y : nat -> R => D2 (y 1%nat)) :: nil). set (Dom := fun y : nat -> R => a < y 1%nat < b). pose proof (ig_rules_hold H H1 H2 D D1 D2 a b HD Hder) as Hrules. destruct ig_curv_ok as [Hchk Hok]. pose proof (HD _ Hx) as HDr. assert (HA : List.Forall (fun v => v <> 0) (nacelle.at_point FA x)) by (cbn [nacelle.at_point map FA]; repeat constructor; lra). assert (HE : ig_Gfr H D x k l = einstein_at ig_g_lp ig_gi_lp FA FO x (ig_flp k) (ig_flp l)). { unfold ig_Gfr, einstein_at. apply along_ext. - intros i j Hi Hj. apply (ig_g_eq H H1 H2 D D1 D2); assumption. - intros i j Hi Hj. destruct i as [| [| [| [| i]]]]; [| | | | lia]; destruct j as [| [| [| [| j]]]]; try lia; unfold ig_gi_lp; try (erewrite Godel.lev_lp_of; [| exact HA | reflexivity]); unfold ig_gi, FA, FO; cbn [lev rx_eval nth nacelle.at_point map]; field; repeat split; intro; nra. - intros i j m Hi Hj _. f_equal. apply functional_extensionality. intros t. apply (ig_g_eq H H1 H2 D D1 D2); assumption. - intros i j m n Hi Hj _ _. f_equal. apply functional_extensionality. intros t. f_equal. apply functional_extensionality. intros t1. apply (ig_g_eq H H1 H2 D D1 D2); assumption. - intros i Hi. destruct k as [| [| [| [| k]]]]; [| | | | lia]; destruct i as [| [| [| [| i]]]]; try lia; unfold ig_flp; try (erewrite Godel.lev_lp_of; [| exact HA | reflexivity]); unfold ig_efr, FA, FO; cbn [lev rx_eval nth nacelle.at_point map]; field; repeat split; intro; nra. - intros i Hi. destruct l as [| [| [| [| l]]]]; [| | | | lia]; destruct i as [| [| [| [| i]]]]; try lia; unfold ig_flp; try (erewrite Godel.lev_lp_of; [| exact HA | reflexivity]); unfold ig_efr, FA, FO; cbn [lev rx_eval nth nacelle.at_point map]; field; repeat split; intro; nra. } rewrite HE, (einstein_at_formal FA FO (true :: nil) (true :: true :: false :: true :: false :: nil) ig_rules Dom ig_g_lp ig_gi_lp (ig_flp k) (ig_flp l) x Hrules Hx Hok). assert (Hin : In (ig_flp k, ig_flp l, Godel.lp_of (ig_Tx k l)) ig_frames). { unfold ig_frames. apply in_flat_map. exists k. split; [apply in_seq; lia |]. apply in_map_iff. exists l. split; [reflexivity | apply in_seq; lia]. } rewrite (proj2 (curv_check_correct lp_eqb (lev (nacelle.at_point FA x) (nacelle.at_point FO x)) _ _ ig_g_lp ig_gi_lp ig_rules ig_frames HA (lp_zero_eq _ _) Hchk) _ _ _ Hin). destruct k as [| [| [| [| k]]]]; [| | | | lia]; destruct l as [| [| [| [| l]]]]; try lia; (erewrite Godel.lev_lp_of; [| exact HA | reflexivity]); unfold ig_Tval, ig_Tx, FA, FO; cbn [rx_eval nth nacelle.at_point map]; field; repeat split; intro; nra. Qed.
+
+
+Lemma ig_nec_iff (w wp K : R) : nec4 (ig_Tval w wp K) <-> ((0 <= K -> 2 * Rabs wp <= 4 * w ^ 2 - K) /\ (K < 0 -> wp ^ 2 <= 2 * w ^ 2 * (2 * w ^ 2 - K))). Proof. assert (HTQ : forall k, eta4 k = 0 -> TQ (ig_Tval w wp K) k = 2 * w ^ 2 * (k 0%nat * k 0%nat) + (2 * w ^ 2 - K) * (k 1%nat * k 1%nat + k 2%nat * k 2%nat) + 2 * wp * k 0%nat * k 2%nat). { intros k Hk. assert (E : TQ (ig_Tval w wp K) k - (2 * w ^ 2 * (k 0%nat * k 0%nat) + (2 * w ^ 2 - K) * (k 1%nat * k 1%nat + k 2%nat * k 2%nat) + 2 * wp * k 0%nat * k 2%nat) = (K - w ^ 2) * eta4 k) by (unfold TQ, sum4, ig_Tval, eta4; ring). rewrite Hk in E. lra. } split. - intros Hnec. destruct (vec4 1 0 1 0) as [kp (Ep0 & Ep1 & Ep2 & Ep3)]. assert (Hep : eta4 kp = 0) by (unfold eta4; rewrite Ep0, Ep1, Ep2, Ep3; ring). pose proof (Hnec kp Hep) as Hp. rewrite (HTQ kp Hep), Ep0, Ep1, Ep2 in Hp. destruct (vec4 1 0 (-1) 0) as [km (Em0 & Em1 & Em2 & Em3)]. assert (Hem : eta4 km = 0) by (unfold eta4; rewrite Em0, Em1, Em2, Em3; ring). pose proof (Hnec km Hem) as Hm. rewrite (HTQ km Hem), Em0, Em1, Em2 in Hm. split. + intros _. unfold Rabs. destruct (Rcase_abs wp); lra. + intros HK. set (A := 2 * w ^ 2 - K). assert (HA : 0 < A) by (unfold A; nra). assert (HwA : - A < wp /\ wp < A) by (unfold A; lra). set (s := - wp / A). assert (Hss : 0 < 1 - s * s). { replace (1 - s * s) with ((A * A - wp * wp) / (A * A)) by (unfold s; field; lra). apply Rdiv_lt_0_compat; nra. } set (q := sqrt (1 - s * s)). assert (Hq : q * q = 1 - s * s) by (unfold q; apply sqrt_sqrt; lra). destruct (vec4 1 0 s q) as [ks (Es0 & Es1 & Es2 & Es3)]. assert (Hes : eta4 ks = 0) by (unfold eta4; rewrite Es0, Es1, Es2, Es3; nra). pose proof (Hnec ks Hes) as Hs. rewrite (HTQ ks Hes), Es0, Es1, Es2 in Hs. replace (2 * w ^ 2 * (1 * 1) + (2 * w ^ 2 - K) * (0 * 0 + s * s) + 2 * wp * 1 * s) with ((2 * w ^ 2 * A - wp ^ 2) / A) in Hs by (unfold s, A; field; lra). assert (Hinv : 0 < / A) by (apply Rinv_0_lt_compat; exact HA). unfold Rdiv in Hs. assert (Hnum : 0 <= 2 * w ^ 2 * A - wp ^ 2) by (apply Rmult_le_reg_r with (/ A); [exact Hinv | rewrite Rmult_0_l; exact Hs]). unfold A in Hnum. apply Rplus_le_reg_r with (- wp ^ 2). rewrite Rplus_opp_r. exact Hnum. - intros [Hpos Hneg] k Hk. rewrite (HTQ k Hk). destruct (Rle_or_lt 0 K) as [HK | HK]. + specialize (Hpos HK). assert (Ha0 : Rabs (k 0%nat) * Rabs (k 0%nat) = k 0%nat * k 0%nat) by (unfold Rabs; destruct (Rcase_abs (k 0%nat)); ring). assert (Ha2 : Rabs (k 2%nat) * Rabs (k 2%nat) = k 2%nat * k 2%nat) by (unfold Rabs; destruct (Rcase_abs (k 2%nat)); ring). assert (Hcr : - (2 * Rabs wp * (Rabs (k 0%nat) * Rabs (k 2%nat))) <= 2 * wp * k 0%nat * k 2%nat). { replace (2 * Rabs wp * (Rabs (k 0%nat) * Rabs (k 2%nat))) with (2 * Rabs (wp * k 0%nat * k 2%nat)) by (repeat rewrite Rabs_mult; ring). pose proof (RRle_abs (- (wp * k 0%nat * k 2%nat))) as Hle. rewrite Rabs_Ropp in Hle. lra. } pose proof (Rabs_pos wp) as HRw. pose proof (Rabs_pos (k 0%nat)) as HR0. pose proof (Rabs_pos (k 2%nat)) as HR2. set (a0 := Rabs (k 0%nat)) in *. set (a2 := Rabs (k 2%nat)) in *. rewrite <- Ha0, <- Ha2. unfold eta4 in Hk. assert (H12 : k 1%nat * k 1%nat + a2 * a2 <= a0 * a0) by nra. assert (Ha20 : a2 <= a0) by nra. assert (Hmul : 2 * Rabs wp * (a0 * a2) <= (4 * w ^ 2 - K) * (a0 * a2)) by (apply Rmult_le_compat_r; [nra | exact Hpos]). destruct (Rle_or_lt 0 (2 * w ^ 2 - K)) as [HA | HA]. * rewrite Rmult_plus_distr_l. assert (Id : 2 * w ^ 2 * (a0 * a0) + (2 * w ^ 2 - K) * (a2 * a2) - (4 * w ^ 2 - K) * (a0 * a2) = 2 * w ^ 2 * (a0 - a2) ^ 2 + K * a2 * (a0 - a2)) by ring. assert (Hsq1 : 0 <= 2 * w ^ 2 * (a0 - a2) ^ 2) by (apply Rmult_le_pos; nra). assert (Hsq2 : 0 <= K * a2 * (a0 - a2)) by (apply Rmult_le_pos; [apply Rmult_le_pos; lra | lra]). assert (Hsq3 : 0 <= (2 * w ^ 2 - K) * (k 1%nat * k 1%nat)) by (apply Rmult_le_pos; [exact HA | nra]). lra. * assert (Htop : (2 * w ^ 2 - K) * (a0 * a0) <= (2 * w ^ 2 - K) * (k 1%nat * k 1%nat + a2 * a2)) by (apply Rmult_le_compat_neg_l; [lra | exact H12]). assert (H4 : 0 <= 4 * w ^ 2 - K) by lra. assert (Haa : (4 * w ^ 2 - K) * (a0 * a2) <= (4 * w ^ 2 - K) * (a0 * a0)) by (apply Rmult_le_compat_l; [exact H4 | nra]). assert (Heq : 2 * w ^ 2 * (a0 * a0) + (2 * w ^ 2 - K) * (a0 * a0) = (4 * w ^ 2 - K) * (a0 * a0)) by ring. lra. + specialize (Hneg HK). set (A := 2 * w ^ 2 - K). assert (HA : 0 < A) by (unfold A; nra). assert (Id : A * (2 * w ^ 2 * (k 0%nat * k 0%nat) + A * (k 1%nat * k 1%nat + k 2%nat * k 2%nat) + 2 * wp * k 0%nat * k 2%nat) = (A * k 2%nat + wp * k 0%nat) ^ 2 + (2 * w ^ 2 * A - wp ^ 2) * (k 0%nat * k 0%nat) + A * A * (k 1%nat * k 1%nat)) by ring. assert (Ht1 : 0 <= (A * k 2%nat + wp * k 0%nat) ^ 2) by (set (u := A * k 2%nat + wp * k 0%nat); nra). assert (Ht2 : 0 <= (2 * w ^ 2 * A - wp ^ 2) * (k 0%nat * k 0%nat)). { apply Rmult_le_pos; [| nra]. unfold A, Rminus. apply Rplus_le_reg_r with (wp ^ 2). rewrite Rplus_0_l, Rplus_assoc, Rplus_opp_l, Rplus_0_r. exact Hneg. } assert (Ht3 : 0 <= A * A * (k 1%nat * k 1%nat)) by (apply Rmult_le_pos; nra). apply Rmult_le_reg_l with A; [exact HA | rewrite Rmult_0_r; unfold A in *; lra]. Qed.
+
+
+Lemma ig_gronwall_zero (Om Om1 : R -> R) (u v L r0 : R) :
+  0 <= L -> u <= r0 <= v -> Om r0 = 0 ->
+  (forall t, u <= t <= v -> is_derive Om t (Om1 t)) ->
+  (forall t, u <= t <= v ->
+    - L * Om t ^ 2 <= Om t * Om1 t /\ Om t * Om1 t <= L * Om t ^ 2) ->
+  forall r, u <= r <= v -> Om r = 0.
+Proof.
+  intros HL Hr0 H0 HOm_der Hbd r Hr.
+  destruct (Rle_or_lt r0 r) as [Hle | Hlt].
+  - set (F := fun t => exp (- (2 * L) * t) * (Om t * Om t)).
+    set (dF := fun t =>
+      exp (- (2 * L) * t) * (2 * Om t * Om1 t - 2 * L * (Om t * Om t))).
+    assert (HDF : forall t, r0 <= t <= r -> is_derive F t (dF t)). {
+      intros t Ht. unfold F, dF.
+      assert (H1 : derivable_pt_lim (fun z => exp (- (2 * L) * z)) t
+                     (- (2 * L) * exp (- (2 * L) * t)))
+        by (apply is_derive_Reals; auto_derive; [repeat split | ring]).
+      assert (H2 : derivable_pt_lim Om t (Om1 t))
+        by (apply is_derive_Reals, HOm_der; lra).
+      apply is_derive_Reals.
+      replace (exp (- (2 * L) * t) * (2 * Om t * Om1 t - 2 * L * (Om t * Om t)))
+        with ((- (2 * L) * exp (- (2 * L) * t)) * (Om t * Om t)
+              + exp (- (2 * L) * t) * (Om1 t * Om t + Om t * Om1 t)) by ring.
+      exact (derivable_pt_lim_mult
+               (fun z => exp (- (2 * L) * z))
+               (fun z => Om z * Om z) t _ _ H1
+               (derivable_pt_lim_mult Om Om t _ _ H2 H2)).
+    }
+    assert (D1p : forall s, Rmin r0 r < s < Rmax r0 r -> is_derive F s (dF s))
+      by (intros s Hs; rewrite Rmin_left, Rmax_right in Hs by lra;
+          apply HDF; lra).
+    assert (D2p : forall s, Rmin r0 r <= s <= Rmax r0 r -> continuity_pt F s)
+      by (intros s Hs; rewrite Rmin_left, Rmax_right in Hs by lra;
+          apply derivable_continuous_pt; exists (dF s);
+          unfold derivable_pt_abs; apply is_derive_Reals, HDF, Hs).
+    destruct (MVT_gen F r0 r dF D1p D2p) as [s [Hs Hmvt]].
+    cbv zeta beta in Hs, Hmvt.
+    rewrite Rmin_left, Rmax_right in Hs by lra.
+    unfold F, dF in Hmvt. rewrite H0 in Hmvt.
+    pose proof (Hbd s ltac:(lra)) as [_ Hup].
+    pose proof (exp_pos (- (2 * L) * s)) as Hes.
+    pose proof (exp_pos (- (2 * L) * r)) as Her.
+    assert (HdF : 2 * Om s * Om1 s - 2 * L * (Om s * Om s) <= 0)
+      by (replace (2 * Om s * Om1 s - 2 * L * (Om s * Om s))
+            with (2 * (Om s * Om1 s - L * Om s ^ 2)) by ring; lra).
+    assert (Hle1 : exp (- (2 * L) * s)
+                     * (2 * Om s * Om1 s - 2 * L * (Om s * Om s)) <= 0)
+      by (rewrite <- (Rmult_0_r (exp (- (2 * L) * s)));
+          apply Rmult_le_compat_l; lra).
+    assert (Hle2 : exp (- (2 * L) * s)
+                     * (2 * Om s * Om1 s - 2 * L * (Om s * Om s))
+                     * (r - r0) <= 0)
+      by (rewrite <- (Rmult_0_l (r - r0)); apply Rmult_le_compat_r; lra).
+    rewrite Rmult_0_l, Rmult_0_r, Rminus_0_r in Hmvt.
+    assert (HOm2 : Om r * Om r <= 0)
+      by (apply Rmult_le_reg_l with (exp (- (2 * L) * r));
+          [exact Her | rewrite Rmult_0_r, Hmvt; exact Hle2]).
+    nra.
+  - set (G := fun t => exp (2 * L * t) * (Om t * Om t)).
+    set (dG := fun t =>
+      exp (2 * L * t) * (2 * Om t * Om1 t + 2 * L * (Om t * Om t))).
+    assert (HDG : forall t, r <= t <= r0 -> is_derive G t (dG t)). {
+      intros t Ht. unfold G, dG.
+      assert (H1 : derivable_pt_lim (fun z => exp (2 * L * z)) t
+                     (2 * L * exp (2 * L * t)))
+        by (apply is_derive_Reals; auto_derive; [repeat split | ring]).
+      assert (H2 : derivable_pt_lim Om t (Om1 t))
+        by (apply is_derive_Reals, HOm_der; lra).
+      apply is_derive_Reals.
+      replace (exp (2 * L * t) * (2 * Om t * Om1 t + 2 * L * (Om t * Om t)))
+        with ((2 * L * exp (2 * L * t)) * (Om t * Om t)
+              + exp (2 * L * t) * (Om1 t * Om t + Om t * Om1 t)) by ring.
+      exact (derivable_pt_lim_mult
+               (fun z => exp (2 * L * z))
+               (fun z => Om z * Om z) t _ _ H1
+               (derivable_pt_lim_mult Om Om t _ _ H2 H2)).
+    }
+    assert (D1p : forall s, Rmin r r0 < s < Rmax r r0 -> is_derive G s (dG s))
+      by (intros s Hs; rewrite Rmin_left, Rmax_right in Hs by lra;
+          apply HDG; lra).
+    assert (D2p : forall s, Rmin r r0 <= s <= Rmax r r0 -> continuity_pt G s)
+      by (intros s Hs; rewrite Rmin_left, Rmax_right in Hs by lra;
+          apply derivable_continuous_pt; exists (dG s);
+          unfold derivable_pt_abs; apply is_derive_Reals, HDG, Hs).
+    destruct (MVT_gen G r r0 dG D1p D2p) as [s [Hs Hmvt]].
+    cbv zeta beta in Hs, Hmvt.
+    rewrite Rmin_left, Rmax_right in Hs by lra.
+    unfold G, dG in Hmvt. rewrite H0 in Hmvt.
+    pose proof (Hbd s ltac:(lra)) as [Hlo _].
+    pose proof (exp_pos (2 * L * s)) as Hes.
+    pose proof (exp_pos (2 * L * r)) as Her.
+    assert (HdG : 0 <= 2 * Om s * Om1 s + 2 * L * (Om s * Om s))
+      by (replace (2 * Om s * Om1 s + 2 * L * (Om s * Om s))
+            with (2 * (Om s * Om1 s - (- L * Om s ^ 2))) by ring; lra).
+    assert (Hge1 : 0 <= exp (2 * L * s)
+                     * (2 * Om s * Om1 s + 2 * L * (Om s * Om s)))
+      by (apply Rmult_le_pos; lra).
+    assert (Hge2 : 0 <= exp (2 * L * s)
+                     * (2 * Om s * Om1 s + 2 * L * (Om s * Om s))
+                     * (r0 - r))
+      by (apply Rmult_le_pos; lra).
+    rewrite Rmult_0_l, Rmult_0_r, Rminus_0_l in Hmvt.
+    assert (HOm2 : Om r * Om r <= 0)
+      by (apply Rmult_le_reg_l with (exp (2 * L * r));
+          [exact Her | rewrite Rmult_0_r; lra]).
+    nra.
+Qed.
+
+
+
+
+Theorem ig_frame_orthonormal (H D : R -> R) (x : nat -> R) (k l : nat) :
+  0 < D (x 1%nat) -> (k < 4)%nat -> (l < 4)%nat ->
+  bil (ig_g H D x) (ig_efr H D x k) (ig_efr H D x l) =
+    if Nat.eqb k l then (if Nat.eqb k 0 then -1 else 1) else 0.
+Proof.
+  intros HD Hk Hl. unfold bil, sum4, ig_g, ig_efr.
+  destruct k as [| [| [| [| k]]]]; [| | | | lia];
+  destruct l as [| [| [| [| l]]]]; try lia;
+  cbn [Nat.eqb]; field; lra.
+Qed.
+
+Theorem ig_nec_vorticity_zero (H H1 H2 D D1 D2 : R -> R) (a b r0 : R) :
+  (forall r, a < r < b -> 0 < D r) ->
+  (forall r, a < r < b ->
+    is_derive H r (H1 r) /\ is_derive H1 r (H2 r) /\
+    is_derive D r (D1 r) /\ is_derive D1 r (D2 r)) ->
+  (forall r, a < r < b -> continuity_pt D2 r) ->
+  (forall x, a < x 1%nat < b -> nec4 (ig_Gfr H D x)) ->
+  a < r0 < b -> H1 r0 = 0 ->
+  forall r, a < r < b -> H1 r = 0 /\ H r = H r0 /\ D2 r <= 0.
+Proof.
+  intros HD Hder HcD2 Hnec Hr0 HH10.
+  set (Om := fun t => H1 t / (2 * D t)).
+  set (Om1 := fun t => (H2 t * D t - H1 t * D1 t) / (2 * D t ^ 2)).
+  set (K := fun t => D2 t / D t).
+  assert (Hnec_pt : forall t, a < t < b -> nec4 (ig_Tval (Om t) (Om1 t) (K t))). {
+    intros t Ht.
+    pose (xt := fun i : nat => if Nat.eqb i 1 then t else 0).
+    assert (Hxt : a < xt 1%nat < b) by (unfold xt; cbn [Nat.eqb]; exact Ht).
+    assert (Heq : forall k l, (k < 4)%nat -> (l < 4)%nat ->
+      ig_Gfr H D xt k l = ig_Tval (Om t) (Om1 t) (K t) k l). {
+      intros k l Hk Hl.
+      rewrite (ig_Gfr_eq H H1 H2 D D1 D2 a b xt k l HD Hder Hxt Hk Hl).
+      reflexivity.
+    }
+    exact (proj1 (nec4_ext _ _ Heq) (Hnec xt Hxt)).
+  }
+  assert (HOm_der : forall t, a < t < b -> is_derive Om t (Om1 t)). {
+    intros t Ht.
+    destruct (Hder t Ht) as (_ & HH2 & HD1 & _).
+    pose proof (HD t Ht) as HDt.
+    apply is_derive_Reals. unfold Om, Om1.
+    replace ((H2 t * D t - H1 t * D1 t) / (2 * D t ^ 2))
+      with ((H2 t * (2 * D t) - (2 * D1 t) * H1 t) / Rsqr (2 * D t))
+      by (unfold Rsqr; field; lra).
+    exact (derivable_pt_lim_div H1 (fun z => 2 * D z) t (H2 t) (2 * D1 t)
+             (proj1 (is_derive_Reals H1 t (H2 t)) HH2)
+             (derivable_pt_lim_scal D 2 t (D1 t)
+                (proj1 (is_derive_Reals D t (D1 t)) HD1))
+             ltac:(lra)).
+  }
+  assert (HOm_zero : forall r, a < r < b -> Om r = 0). {
+    intros r Hr.
+    set (u := Rmin r0 r). set (v := Rmax r0 r).
+    assert (Huv : u <= v)
+      by (unfold u, v; apply Rle_trans with r0; [apply Rmin_l | apply Rmax_l]).
+    assert (Hub : forall t, u <= t <= v -> a < t < b)
+      by (intros t Ht; unfold u, v, Rmin, Rmax in Ht; destruct (Rle_dec r0 r); lra).
+    assert (HcOm : forall t, u <= t <= v -> continuity_pt Om t). {
+      intros t Ht. apply derivable_continuous_pt.
+      exists (Om1 t). unfold derivable_pt_abs.
+      apply is_derive_Reals, HOm_der, Hub, Ht.
+    }
+    assert (HcOm2 : forall t, u <= t <= v -> continuity_pt (fun z => Om z * Om z) t). {
+      intros t Ht. exact (continuity_pt_mult Om Om t (HcOm t Ht) (HcOm t Ht)).
+    }
+    assert (HcNK : forall t, u <= t <= v -> continuity_pt (fun z => - K z) t). {
+      intros t Ht. pose proof (Hub t Ht) as Hab.
+      destruct (Hder t Hab) as (_ & _ & HD1 & _).
+      pose proof (HD t Hab) as HDt.
+      assert (HcD : continuity_pt D t)
+        by (apply derivable_continuous_pt; exists (D1 t);
+            unfold derivable_pt_abs; apply is_derive_Reals; exact HD1).
+      exact (continuity_pt_opp K t
+               (continuity_pt_div D2 D t (HcD2 t Hab) HcD ltac:(lra))).
+    }
+    destruct (continuity_ab_maj (fun z => Om z * Om z) u v Huv HcOm2)
+      as [c1 [HM1 Hc1]].
+    destruct (continuity_ab_maj (fun z => - K z) u v Huv HcNK)
+      as [c2 [HM2 Hc2]].
+    set (M1 := Om c1 * Om c1).
+    set (M2 := Rmax 0 (- K c2)).
+    set (L := 1 + 4 * M1 + 2 * M2).
+    assert (HM10 : 0 <= M1) by (unfold M1; nra).
+    assert (HM20 : 0 <= M2) by (unfold M2; apply Rmax_l).
+    assert (HL1 : 1 <= L) by (unfold L; lra).
+    assert (HLL : L <= L ^ 2) by nra.
+    assert (Hbd : forall t, u <= t <= v ->
+      - L * Om t ^ 2 <= Om t * Om1 t /\ Om t * Om1 t <= L * Om t ^ 2). {
+      intros t Ht.
+      pose proof (HM1 t Ht) as HOm_le. fold M1 in HOm_le.
+      assert (HOm_sq : Om t ^ 2 <= M1)
+        by (replace (Om t ^ 2) with (Om t * Om t) by ring; exact HOm_le).
+      pose proof (HM2 t Ht) as HNK_le.
+      assert (HNK_M2 : - K t <= M2)
+        by (unfold M2; apply Rle_trans with (- K c2); [exact HNK_le | apply Rmax_r]).
+      pose proof (proj1 (ig_nec_iff (Om t) (Om1 t) (K t)) (Hnec_pt t (Hub t Ht)))
+        as [Hpos Hneg].
+      assert (Hsq : Om1 t ^ 2 <= L ^ 2 * Om t ^ 2). {
+        destruct (Rle_or_lt 0 (K t)) as [HK | HK].
+        - specialize (Hpos HK).
+          assert (Ha : - (2 * Om t ^ 2) <= Om1 t /\ Om1 t <= 2 * Om t ^ 2)
+            by (unfold Rabs in Hpos; destruct (Rcase_abs (Om1 t)); lra).
+          assert (Hb1 : Om1 t ^ 2 <= 4 * Om t ^ 2 * Om t ^ 2). {
+            replace (4 * Om t ^ 2 * Om t ^ 2) with ((2 * Om t ^ 2) ^ 2) by ring.
+            set (w2 := 2 * Om t ^ 2) in *. nra.
+          }
+          assert (Hb2a : 4 * Om t ^ 2 <= L) by (unfold L; lra).
+          assert (Hb2 : 4 * Om t ^ 2 <= L ^ 2) by lra.
+          assert (Hb3 : 4 * Om t ^ 2 * Om t ^ 2 <= L ^ 2 * Om t ^ 2)
+            by (apply Rmult_le_compat_r; [nra | exact Hb2]).
+          eapply Rle_trans; [exact Hb1 | exact Hb3].
+        - specialize (Hneg HK).
+          assert (Hb1a : 2 * (2 * Om t ^ 2 - K t) <= L) by (unfold L; lra).
+          assert (Hb1 : 2 * (2 * Om t ^ 2 - K t) <= L ^ 2) by lra.
+          assert (Hb2 : 2 * Om t ^ 2 * (2 * Om t ^ 2 - K t) <= L ^ 2 * Om t ^ 2). {
+            replace (2 * Om t ^ 2 * (2 * Om t ^ 2 - K t))
+              with (2 * (2 * Om t ^ 2 - K t) * Om t ^ 2) by ring.
+            apply Rmult_le_compat_r; [nra | exact Hb1].
+          }
+          eapply Rle_trans; [exact Hneg | exact Hb2].
+      }
+      assert (Hmul : (Om t * Om1 t) ^ 2 <= (L * Om t ^ 2) ^ 2). {
+        replace ((Om t * Om1 t) ^ 2) with (Om t ^ 2 * Om1 t ^ 2) by ring.
+        replace ((L * Om t ^ 2) ^ 2) with (Om t ^ 2 * (L ^ 2 * Om t ^ 2)) by ring.
+        apply Rmult_le_compat_l; [nra | exact Hsq].
+      }
+      assert (HLOm : 0 <= L * Om t ^ 2) by (apply Rmult_le_pos; nra).
+      replace (- L * Om t ^ 2) with (- (L * Om t ^ 2)) by ring.
+      set (X := Om t * Om1 t) in *. set (Y := L * Om t ^ 2) in *.
+      nra.
+    }
+    apply (ig_gronwall_zero Om Om1 u v L r0);
+      [lra
+      | unfold u, v; split; [apply Rmin_l | apply Rmax_l]
+      | unfold Om; rewrite HH10; field; pose proof (HD r0 Hr0); lra
+      | intros t Ht; apply HOm_der, Hub, Ht
+      | exact Hbd
+      | unfold u, v; split; [apply Rmin_r | apply Rmax_r]].
+  }
+  assert (HH1_zero : forall r, a < r < b -> H1 r = 0). {
+    intros r Hr. pose proof (HOm_zero r Hr) as HO.
+    unfold Om in HO. pose proof (HD r Hr) as HDr.
+    apply Rmult_eq_reg_r with (/ (2 * D r));
+      [rewrite Rmult_0_l; exact HO | apply Rinv_neq_0_compat; lra].
+  }
+  intros r Hr. split; [exact (HH1_zero r Hr) | split].
+  - assert (D1p : forall s, Rmin r0 r < s < Rmax r0 r -> is_derive H s (H1 s)). {
+      intros s Hs. unfold Rmin, Rmax in Hs. destruct (Rle_dec r0 r);
+      exact (proj1 (Hder s ltac:(lra))).
+    }
+    assert (D2p : forall s, Rmin r0 r <= s <= Rmax r0 r -> continuity_pt H s). {
+      intros s Hs. unfold Rmin, Rmax in Hs.
+      apply derivable_continuous_pt. exists (H1 s).
+      unfold derivable_pt_abs. apply is_derive_Reals.
+      destruct (Rle_dec r0 r); exact (proj1 (Hder s ltac:(lra))).
+    }
+    destruct (MVT_gen H r0 r H1 D1p D2p) as [s [Hs Hmvt]].
+    cbv zeta beta in Hs, Hmvt.
+    unfold Rmin, Rmax in Hs.
+    assert (Hsab : a < s < b) by (destruct (Rle_dec r0 r); lra).
+    rewrite (HH1_zero s Hsab) in Hmvt. lra.
+  - pose proof (proj1 (ig_nec_iff (Om r) (Om1 r) (K r)) (Hnec_pt r Hr)) as [Hpos _].
+    rewrite (HOm_zero r Hr) in Hpos.
+    pose proof (Rabs_pos (Om1 r)) as HRa.
+    assert (HKle : K r <= 0). {
+      destruct (Rle_or_lt 0 (K r)) as [HK | HK]; [specialize (Hpos HK); lra | lra].
+    }
+    unfold K in HKle. pose proof (HD r Hr) as HDr.
+    replace (D2 r) with (D r * (D2 r / D r)) by (field; lra).
+    rewrite <- (Rmult_0_r (D r)). apply Rmult_le_compat_l; lra.
+Qed.
+
+Corollary ig_nec_no_localized_rotation (H H1 H2 D D1 D2 : R -> R) (a b r0 r1 : R) :
+  (forall r, a < r < b -> 0 < D r) ->
+  (forall r, a < r < b ->
+    is_derive H r (H1 r) /\ is_derive H1 r (H2 r) /\
+    is_derive D r (D1 r) /\ is_derive D1 r (D2 r)) ->
+  (forall r, a < r < b -> continuity_pt D2 r) ->
+  a < r0 < b -> a < r1 < b -> H1 r0 = 0 -> H1 r1 <> 0 ->
+  ~ (forall x, a < x 1%nat < b -> nec4 (ig_Gfr H D x)).
+Proof.
+  intros HD Hder HcD2 Hr0 Hr1 H0 H1nz Hnec.
+  destruct (ig_nec_vorticity_zero H H1 H2 D D1 D2 a b r0 HD Hder HcD2 Hnec Hr0 H0 r1 Hr1)
+    as [H1z _].
+  exact (H1nz H1z).
+Qed.
+
+Corollary ig_nec_static_no_closed_causal (H H1 H2 D D1 D2 : R -> R) (a b r0 : R)
+    (c dc : R -> nat -> R) :
+  (forall r, a < r < b -> 0 < D r) ->
+  (forall r, a < r < b ->
+    is_derive H r (H1 r) /\ is_derive H1 r (H2 r) /\
+    is_derive D r (D1 r) /\ is_derive D1 r (D2 r)) ->
+  (forall r, a < r < b -> continuity_pt D2 r) ->
+  (forall x, a < x 1%nat < b -> nec4 (ig_Gfr H D x)) ->
+  a < r0 < b -> H r0 = 0 -> H1 r0 = 0 ->
+  (forall s, 0 <= s <= 1 -> a < c s 1%nat < b) ->
+  (forall s, 0 <= s <= 1 -> is_derive (fun u => c u 0%nat) s (dc s 0%nat)) ->
+  (forall s, 0 <= s <= 1 -> bil (ig_g H D (c s)) (dc s) (dc s) <= 0) ->
+  (forall s, 0 <= s <= 1 ->
+    dc s 0%nat <> 0 \/ dc s 1%nat <> 0 \/ dc s 2%nat <> 0 \/ dc s 3%nat <> 0) ->
+  c 1 0%nat <> c 0 0%nat.
+Proof.
+  intros HD Hder HcD2 Hnec Hr0 HH0 HH10 Hdom Hcd Hcaus Hnz E.
+  assert (D1p : forall s, Rmin 0 1 < s < Rmax 0 1 ->
+    is_derive (fun u => c u 0%nat) s (dc s 0%nat))
+    by (intros s Hs; rewrite Rmin_left, Rmax_right in Hs by lra; apply Hcd; lra).
+  assert (D2p : forall s, Rmin 0 1 <= s <= Rmax 0 1 ->
+    continuity_pt (fun u => c u 0%nat) s)
+    by (intros s Hs; rewrite Rmin_left, Rmax_right in Hs by lra;
+        apply derivable_continuous_pt; exists (dc s 0%nat);
+        unfold derivable_pt_abs; apply is_derive_Reals, Hcd, Hs).
+  destruct (MVT_gen (fun u => c u 0%nat) 0 1 (fun s => dc s 0%nat) D1p D2p)
+    as [s [Hs Hmvt]].
+  cbv zeta beta in Hs, Hmvt. rewrite Rmin_left, Rmax_right in Hs by lra.
+  rewrite E in Hmvt.
+  assert (Hdc0 : dc s 0%nat = 0) by lra.
+  pose proof (Hdom s Hs) as Hcs.
+  destruct (ig_nec_vorticity_zero H H1 H2 D D1 D2 a b r0 HD Hder HcD2 Hnec Hr0 HH10
+              (c s 1%nat) Hcs) as (_ & HHs & _).
+  rewrite HH0 in HHs.
+  pose proof (HD _ Hcs) as HDs.
+  pose proof (Hcaus s Hs) as Hle.
+  unfold bil, sum4, ig_g in Hle. rewrite Hdc0, HHs in Hle.
+  assert (Hsum : dc s 1%nat * dc s 1%nat
+                 + D (c s 1%nat) ^ 2 * (dc s 2%nat * dc s 2%nat)
+                 + dc s 3%nat * dc s 3%nat <= 0) by lra.
+  assert (H1sq : 0 <= dc s 1%nat * dc s 1%nat) by nra.
+  assert (H2sq : 0 <= D (c s 1%nat) ^ 2 * (dc s 2%nat * dc s 2%nat))
+    by (apply Rmult_le_pos; nra).
+  assert (H3sq : 0 <= dc s 3%nat * dc s 3%nat) by nra.
+  destruct (Hnz s Hs) as [Hz0 | [Hz1 | [Hz2 | Hz3]]].
+  - contradiction.
+  - assert (Hpos : 0 < dc s 1%nat * dc s 1%nat) by nra. lra.
+  - assert (Hpos : 0 < D (c s 1%nat) ^ 2 * (dc s 2%nat * dc s 2%nat))
+      by (apply Rmult_lt_0_compat; nra). lra.
+  - assert (Hpos : 0 < dc s 3%nat * dc s 3%nat) by nra. lra.
+Qed.
